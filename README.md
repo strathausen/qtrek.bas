@@ -22,32 +22,38 @@ I may publish that one as well some day.
 
 ## Setup
 
-To play the game,
+To play the game in DOSBox with QBasic 1.1,
 edit the last lines of the file `dosbox.conf`
 and run `dosbox` from the root folder of this project.
 
+It also compiles unchanged with [QB64 Phoenix Edition](https://github.com/QB64-Phoenix-Edition/QB64pe),
+which runs natively on Windows, macOS and Linux:
+
+    qb64pe -x qtrek.bas -o qtrek
+    ./qtrek
+
 ## Keybindings
 
-Navigation: `up`, `down`
+Navigation: arrow keys
 
-Weapons: `g`, `h`, `n`
+Weapons: `h` phaser (fast, weak), `g` plasma, `n` photon torpedo (slow, strong)
+
+Other: `s` sound on/off, `p` pause, `Esc` back to the title screen / quit
 
 ## Gameplay
 
 You need to destroy enemy ships.
-Faster wapons are weaker.
-You get punished for wasting shots.
+Faster weapons are weaker.
+You get punished for wasting shots and for letting enemies slip past.
+
+The enemy fires back. Getting hit or ramming the enemy costs shields;
+when they run out, the game is over.
+Every 5 kills you reach the next level: the enemy gets faster
+and fires more often, kills are worth more,
+and your shields get a field repair.
+The high score is saved in `QTREK.HI`.
 
 ## To do
-
-- The game is in German,
-as well as many of the variable and function names.
-This is not good.
-
-- This is more of a preview than a game.  It runs infinitely.
-You just shoot space ships and collect points in the process.
-
-- FreeBasic can understand QBasic - maybe a nicer option than running with DosBox.
 
 - It could run in the browser https://github.com/dreamlayers/em-dosbox/
 

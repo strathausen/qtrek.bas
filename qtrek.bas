@@ -3,14 +3,14 @@
 'run: qbasic /run qtrek.bas
 
 DECLARE SUB display ()
-DECLARE SUB xxf10 ()
-DECLARE SUB xxf11 ()
-DECLARE SUB xxf9 ()
-DECLARE SUB xxf12 ()
-DECLARE SUB box (kbox%)
+DECLARE SUB explode10 ()
+DECLARE SUB explode11 ()
+DECLARE SUB explode9 ()
+DECLARE SUB explode12 ()
+DECLARE SUB box (boxW%)
 DECLARE SUB box1 ()
-DECLARE SUB kra ()
-DECLARE SUB krz ()
+DECLARE SUB capLeft ()
+DECLARE SUB capRight ()
 DECLARE SUB c ()
 DECLARE SUB d ()
 DECLARE SUB f ()
@@ -21,90 +21,117 @@ DECLARE SUB r ()
 DECLARE SUB s ()
 DECLARE SUB e ()
 DECLARE SUB k ()
-DECLARE SUB empty (lr%)
+DECLARE SUB empty (px%)
 DECLARE SUB n ()
+DECLARE SUB letterY ()
 DECLARE SUB p ()
 DECLARE SUB t ()
 DECLARE SUB u ()
-DECLARE SUB dpt ()
-DECLARE SUB empty2 ()
+DECLARE SUB colon ()
+DECLARE SUB blankDigit ()
 DECLARE SUB minus ()
 
-DECLARE SUB z1 ()
-DECLARE SUB z2 ()
-DECLARE SUB z3 ()
-DECLARE SUB z4 ()
-DECLARE SUB z5 ()
-DECLARE SUB z6 ()
-DECLARE SUB z7 ()
-DECLARE SUB z8 ()
-DECLARE SUB z9 ()
-DECLARE SUB z0 ()
+DECLARE SUB digit1 ()
+DECLARE SUB digit2 ()
+DECLARE SUB digit3 ()
+DECLARE SUB digit4 ()
+DECLARE SUB digit5 ()
+DECLARE SUB digit6 ()
+DECLARE SUB digit7 ()
+DECLARE SUB digit8 ()
+DECLARE SUB digit9 ()
+DECLARE SUB digit0 ()
 
 DECLARE SUB crash ()
-DECLARE SUB srnd ()
-DECLARE SUB xxf5 ()
-DECLARE SUB xxf6 ()
-DECLARE SUB xxf7 ()
-DECLARE SUB xxf8 ()
-DECLARE SUB xxf1 ()
-DECLARE SUB xxf2 ()
-DECLARE SUB xxf3 ()
-DECLARE SUB xxf4 ()
+DECLARE SUB playSfx ()
+DECLARE SUB explode5 ()
+DECLARE SUB explode6 ()
+DECLARE SUB explode7 ()
+DECLARE SUB explode8 ()
+DECLARE SUB explode1 ()
+DECLARE SUB explode2 ()
+DECLARE SUB explode3 ()
+DECLARE SUB explode4 ()
 DECLARE SUB enemy ()
 DECLARE SUB bounce ()
-DECLARE SUB stars ()
 DECLARE SUB ship ()
 DECLARE SUB photon (xf%, yf%)
-DECLARE SUB prnumber (num%, stl%)
+DECLARE SUB prnumber (num&, digits%)
+DECLARE SUB drawDigit (value%)
+DECLARE SUB a ()
+DECLARE SUB b ()
+DECLARE SUB g ()
+DECLARE SUB parenOpen ()
+DECLARE SUB angleOpen ()
+DECLARE SUB parenClose ()
+DECLARE SUB angleClose ()
+DECLARE SUB m ()
+DECLARE SUB o ()
+DECLARE SUB period ()
+DECLARE SUB q ()
+DECLARE SUB v ()
+DECLARE SUB w ()
+DECLARE SUB z ()
+DECLARE SUB moveStars ()
+DECLARE SUB resetGame ()
+DECLARE SUB titleScreen ()
+DECLARE SUB gameOver ()
+DECLARE SUB pauseGame ()
+DECLARE SUB levelUp ()
+DECLARE SUB damagePlayer ()
+DECLARE SUB enemyFire ()
+DECLARE SUB loadHiScore ()
+DECLARE SUB saveHiScore ()
+DECLARE SUB centerText (row%, colour%, text$)
+DECLARE SUB waitFrame ()
 
-DIM SHARED x%, y%, xp%, yp%, lx%, ly%, kstn%
-DIM SHARED ex%, ey%, enm%, ez%, ek%, eex%
-DIM SHARED stt%, snd%, snp%, cb%, cf%
-DIM SHARED trf%, punkte%, shl%
-DIM ys%(49), zs%(49), xs(49) AS SINGLE
+DIM SHARED x%, y%, engineFrame%
+DIM SHARED ex%, ey%, enemyShields%, driftTimer%, drift%, explodeFrame%
+DIM SHARED sfx%, sfxOn%, bg%, fg%
+DIM SHARED hits%, score&, shields%
+DIM SHARED level%, enemySpeed%, hiScore&, quitGame%, hitFlash%, bannerTime%
+'Enemy disruptor bolt (one at a time)
+DIM SHARED boltOn%, boltX%, boltY%
+
+'Starfield
+DIM SHARED ys%(49), zs%(49), xs(49) AS SINGLE
+'Plasma shots: state (0 = free, 1 = fired, 2 = flying) and position
+DIM SHARED pb%(2), xp%(2), yp%(2)
+'Photon torpedos: state and position
+DIM SHARED fb%(5), xf%(5), yf%(5)
+
+CONST maxShields = 10
+CONST killsPerLevel = 5
 
 ON ERROR GOTO errorhandler
-CONST pi! = 3.1416
 SCREEN 13
-'Umgebungsvariablen
- prm% = POINT(0, 0)
- snp% = POINT(1, 0)
- lvl% = POINT(2, 0)
+'Sound starts off; press "s" to toggle
+ sfxOn% = 0
 CLS
 RANDOMIZE TIMER
-CLOSE
 PALETTE 6, 60
 PALETTE 5, 50
 PALETTE 4, 40
 PALETTE 3, 30
 PALETTE 2, 20
 
-'IF prm% = 0 THEN COLOR 12: PRINT : PRINT : PRINT : PRINT "  Sie mÅssen das Spiel mit der Datei": PRINT "  "; CHR$(34); "UNAD2.BAT"; CHR$(34); " starten!": SLEEP: SYSTEM
-
-'Vorberechnungen fÅr Sterne
- FOR str% = 0 TO 49 + qty% * 10
- xs(str%) = RND * 320
- zs%(str%) = RND * 14 + 2
- ys%(str%) = RND * 180
+'Precompute starfield
+ FOR star% = 0 TO 49
+ xs(star%) = RND * 320
+ zs%(star%) = RND * 14 + 2
+ ys%(star%) = RND * 180
  NEXT
 
-'Variablen
- x% = 20
- y% = 100
- ex% = 300
- ey% = 102
- shl% = 10
- enm% = 15
+loadHiScore
+
+DO
+titleScreen
+IF quitGame% THEN EXIT DO
+resetGame
 
 DO
 
-FOR str% = 0 TO 49
- PSET (xs(str%), ys%(str%)), 0
- xs(str%) = xs(str%) - zs%(str%) / 8 - 1
- IF xs(str%) < 0 THEN xs(str%) = 320
- PSET (xs(str%), ys%(str%)), zs%(str%) + 15
- NEXT
+moveStars
 
 display
 
@@ -128,45 +155,48 @@ CASE "h"
  IF lv% = 0 THEN lv% = 1
 
 CASE "s"
- IF snp% = 0 THEN snp% = 1 ELSE snp% = 0
+ IF sfxOn% = 0 THEN sfxOn% = 1 ELSE sfxOn% = 0
+CASE "p"
+ pauseGame
 
 END SELECT
 bounce
 
 crash
-IF enm% = 0 THEN eex% = eex% + 1
-LINE (ex%, ey%)-STEP(21, 7), 0, BF 'öberzeichnen
-IF eex% > 1 THEN LINE (ex%, ey% - 3)-(ex% + 25, ey% + 15), 0, BF
-'Fortbewegung
-ex% = ex% - 3
-'Durchlauf
-IF ex% < -25 THEN ex% = 340: enm% = 15: eex% = 0: snd% = 0: ey% = INT(RND * 100) + 50: punkte% = punkte% - 100
-'Sicherung
-IF ey% > 170 THEN ey% = 170: ez% = 0
-IF ey% < 0 THEN ey% = 0: ez% = 0
+IF enemyShields% = 0 THEN explodeFrame% = explodeFrame% + 1
+LINE (ex%, ey%)-STEP(21, 7), 0, BF 'erase enemy
+IF explodeFrame% > 1 THEN LINE (ex%, ey% - 3)-(ex% + 25, ey% + 15), 0, BF
+'Move enemy
+ex% = ex% - enemySpeed%
+'Enemy got past: respawn on the right, score penalty
+IF ex% < -25 THEN ex% = 340: enemyShields% = 15: explodeFrame% = 0: sfx% = 0: ey% = INT(RND * 100) + 50: score& = score& - 100
+'Keep enemy on screen
+IF ey% > 170 THEN ey% = 170: driftTimer% = 0
+IF ey% < 0 THEN ey% = 0: driftTimer% = 0
 
-IF eex% = 1 THEN trf% = trf% + 1: punkte% = punkte% + 400
-SELECT CASE INT(eex% / 2)
+IF explodeFrame% = 1 THEN hits% = hits% + 1: score& = score& + 400 * level%
+SELECT CASE INT(explodeFrame% / 2)
 CASE 0: enemy
-CASE 1: xxf1: snd% = 1
-CASE 2: xxf2
-CASE 3: xxf3
-CASE 4: xxf4
-CASE 5: xxf5
-CASE 6: xxf6
-CASE 7: xxf7
-CASE 8: xxf8
-CASE 9: xxf9
-CASE 10: xxf10
-CASE 11: xxf11
-CASE 12: xxf12
-CASE 13: LINE (ex%, ey% - 3)-(ex% + 25, ey% + 15), 0, BF: ex% = -21: enm% = 15: eex% = 0
+CASE 1: explode1: sfx% = 1
+CASE 2: explode2
+CASE 3: explode3
+CASE 4: explode4
+CASE 5: explode5
+CASE 6: explode6
+CASE 7: explode7
+CASE 8: explode8
+CASE 9: explode9
+CASE 10: explode10
+CASE 11: explode11
+CASE 12: explode12
+CASE 13: LINE (ex%, ey% - 3)-(ex% + 25, ey% + 15), 0, BF: ex% = -21: enemyShields% = 15: explodeFrame% = 0
 END SELECT
 ship
-srnd
+enemyFire
+playSfx
 
 ' Laser
-IF lv% = 1 THEN lx% = x% + 20: ly% = y% + 7: IF ly% >= ey% AND ly% <= ey% + 7 AND ex% > x% AND eex% = 0 THEN lx2% = ex% + 7: snd% = 17: enm% = enm% - 4: punkte% = punkte% + 10 ELSE lx2% = 320: snd% = 17: punkte% = punkte% - 5
+IF lv% = 1 THEN lx% = x% + 20: ly% = y% + 7: IF ly% >= ey% AND ly% <= ey% + 7 AND ex% > x% AND explodeFrame% = 0 THEN lx2% = ex% + 7: sfx% = 17: enemyShields% = enemyShields% - 4: score& = score& + 10 ELSE lx2% = 320: sfx% = 17: score& = score& - 5
 IF lv% >= 1 THEN
 lv% = lv% + 1
 LINE (lx%, ly%)-(lx2%, ly%), 46
@@ -175,135 +205,143 @@ END IF
 
 ' Engine - Plasma
 FOR fa% = 0 TO 2
- IF pv% = 1 AND pb%(fa%) = 0 THEN pb%(fa%) = 1: pv% = 0: snd% = 21
+ IF pv% = 1 AND pb%(fa%) = 0 THEN pb%(fa%) = 1: pv% = 0: sfx% = 21
  IF pb%(fa%) = 1 THEN xp%(fa%) = x% + 14: yp%(fa%) = y% + 7: pb%(fa%) = 2
  IF pb%(fa%) = 2 THEN
   xp%(fa%) = xp%(fa%) + 9
   LINE (xp%(fa%), yp%(fa%))-(xp%(fa%) + 9, yp%(fa%)), 6
   LINE (xp%(fa%), yp%(fa%))-(xp%(fa%) - 8, yp%(fa%)), 0
-  IF xp%(fa%) > 340 THEN pb%(fa%) = 0: punkte% = punkte% - 7
-  IF xp%(fa%) > ex% AND xp%(fa%) < ex% + 17 AND yp%(fa%) >= ey% AND yp%(fa%) <= ey% + 7 AND eex% = 0 THEN pb%(fa%) = 0: LINE (xp%(fa%) + 9, yp%(fa%))-(xp%(fa%) - 8, yp%(fa%)), 0: enm% = enm% - 4: punkte% = punkte% + 14
+  IF xp%(fa%) > 340 THEN pb%(fa%) = 0: score& = score& - 7
+  IF xp%(fa%) > ex% AND xp%(fa%) < ex% + 17 AND yp%(fa%) >= ey% AND yp%(fa%) <= ey% + 7 AND explodeFrame% = 0 THEN pb%(fa%) = 0: LINE (xp%(fa%) + 9, yp%(fa%))-(xp%(fa%) - 8, yp%(fa%)), 0: enemyShields% = enemyShields% - 4: score& = score& + 14
   END IF
  NEXT
 
 ' Photon Torpedos
 FOR fa% = 0 TO 5
- IF fv% = 1 AND fb%(fa%) = 0 THEN fb%(fa%) = 1: fv% = 0: snd% = 10
+ IF fv% = 1 AND fb%(fa%) = 0 THEN fb%(fa%) = 1: fv% = 0: sfx% = 10
  IF fb%(fa%) = 1 THEN xf%(fa%) = x% + 16: yf%(fa%) = y% + 7: fb%(fa%) = 2
   IF fb%(fa%) = 2 THEN
   xf%(fa%) = xf%(fa%) + 3
   photon xf%(fa%), yf%(fa%)
-  IF xf%(fa%) > 320 THEN fb%(fa%) = 0: punkte% = punkte% - 8
-  IF xf%(fa%) > ex% AND xf%(fa%) < ex% + 21 AND yf%(fa%) >= ey% AND yf%(fa%) <= ey% + 7 AND eex% = 0 AND eex% = 0 THEN fb%(fa%) = 0: LINE (xf%(fa%), yf%(fa%) - 1)-(xf%(fa%) + 10, yf%(fa%) + 1), 0, BF: enm% = enm% - 5: punkte% = punkte% + 16
+  IF xf%(fa%) > 320 THEN fb%(fa%) = 0: score& = score& - 8
+  IF xf%(fa%) > ex% AND xf%(fa%) < ex% + 21 AND yf%(fa%) >= ey% AND yf%(fa%) <= ey% + 7 AND explodeFrame% = 0 THEN fb%(fa%) = 0: LINE (xf%(fa%), yf%(fa%) - 1)-(xf%(fa%) + 10, yf%(fa%) + 1), 0, BF: enemyShields% = enemyShields% - 5: score& = score& + 16
   END IF
  NEXT
 
-LOOP UNTIL in$ = CHR$(27)
-CHAIN "unad1"
+'Red flash while the player is being hit
+IF hitFlash% > 0 THEN
+ hitFlash% = hitFlash% - 1
+ IF hitFlash% > 0 THEN PALETTE 0, 20 ELSE PALETTE 0, 0
+END IF
+
+'Level up every few kills
+IF hits% >= level% * killsPerLevel THEN levelUp
+IF bannerTime% > 0 THEN
+ bannerTime% = bannerTime% - 1
+ IF bannerTime% = 0 THEN LINE (100, 80)-(220, 104), 0, BF ELSE COLOR 44: LOCATE 11, 17: PRINT "LEVEL"; level%
+END IF
+
+LOOP UNTIL in$ = CHR$(27) OR shields% <= 0
+lv% = 0: pv% = 0: fv% = 0
+PALETTE 0, 0
+IF shields% <= 0 THEN gameOver
+
+LOOP
+SCREEN 0: WIDTH 80, 25
+SYSTEM
 
 'Handle errors by not handling errors
 errorhandler:
 RESUME NEXT
 
 SUB a
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
-END SUB
-
-SUB ae
-PSET STEP(2, -4), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
-
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 END SUB
 
 SUB display
-cf% = 43
+fg% = 43
 DRAW "bm5,198"
-kra
+capLeft
 
 box1
 empty 1
-: p: u: n: k: t: e: dpt
-cf% = 43 + 48
-prnumber punkte%, 4
+: s: c: o: r: e: colon
+fg% = 43 + 48
+prnumber score&, 5
 
 box1
 empty 1
-cf% = 43
-: t: r: e: f: f: e: r: dpt
-IF trf% > 99 THEN trf% = 99
-cf% = 43 + 48
-prnumber trf%, 2
+fg% = 43
+: h: i: t: s: colon
+fg% = 43 + 48
+IF hits% > 99 THEN prnumber 99, 2 ELSE prnumber CLNG(hits%), 2
 
 box1
 empty 1
-cf% = 43
-: s: c: h: i: l: d: e: dpt
-LINE STEP(3, -4)-STEP(shl% * 2, 4), 41, BF
-IF shl% = 10 THEN LINE STEP(1, -4)-STEP(0, 4), 41 ELSE LINE STEP(1, -4)-STEP(20 - shl% * 2, 4), 113, BF
+fg% = 43
+: s: h: i: e: l: d: s: colon
+LINE STEP(3, -4)-STEP(shields% * 2, 4), 41, BF
+IF shields% < 0 THEN shields% = 0
+IF shields% = 10 THEN LINE STEP(1, -4)-STEP(0, 4), 41 ELSE LINE STEP(1, -4)-STEP(20 - shields% * 2, 4), 113, BF
 DRAW "bm+2,0"
 
-box 30
+box1
 empty 1
-: f: e: i: n: d
-IF enm% < 0 THEN enm% = 0
-LINE STEP(3, -4)-STEP(enm% * 2, 4), 41, BF
-IF enm% = 15 THEN LINE STEP(1, -4)-STEP(0, 4), 41 ELSE LINE STEP(1, -4)-STEP(30 - enm% * 2, 4), 113, BF
+fg% = 43
+: l: v: colon
+fg% = 43 + 48
+prnumber CLNG(level%), 2
+
+box1
+empty 1
+fg% = 43
+: e: n: e: m: letterY
+IF enemyShields% < 0 THEN enemyShields% = 0
+LINE STEP(3, -4)-STEP(enemyShields% * 2, 4), 41, BF
+IF enemyShields% = 15 THEN LINE STEP(1, -4)-STEP(0, 4), 41 ELSE LINE STEP(1, -4)-STEP(30 - enemyShields% * 2, 4), 113, BF
 DRAW "bm+2,0"
 box1
-krz
+capRight
 
 END SUB
 
 SUB b
-PSET STEP(2, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-1, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-1, 1), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 DRAW "bm+1, 0"
 END SUB
 
-SUB box (kbox%)
-LINE STEP(3, -6)-STEP(kbox%, 8), 104, B
+SUB box (boxW%)
+LINE STEP(3, -6)-STEP(boxW%, 8), 104, B
 PAINT STEP(-1, -1), 32, 104
 DRAW "bm+2,-1"
 END SUB
@@ -315,91 +353,91 @@ DRAW "bm+1,-1"
 END SUB
 
 SUB c
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
+PSET STEP(-2, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(1, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(1, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 END SUB
 
 SUB crash
-IF x% >= ex% - 20 AND x% <= ex% + 15 AND y% >= ey% - 8 AND y% <= ey% + 7 AND enm% > 0 THEN enm% = 0: trf% = trf% - 1: punkte% = punkte% - 400: shl% = shl% - 1
+IF x% >= ex% - 20 AND x% <= ex% + 15 AND y% >= ey% - 8 AND y% <= ey% + 7 AND enemyShields% > 0 THEN enemyShields% = 0: hits% = hits% - 1: score& = score& - 400 * level%: damagePlayer
 END SUB
 
 SUB d
-PSET STEP(2, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-1, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-1, 1), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 DRAW "bm+1, 0"
 END SUB
 
-SUB dpt
-PSET STEP(2, -3), cf%
+SUB colon
+PSET STEP(2, -3), fg%
 
-PSET STEP(0, 2), cf%
+PSET STEP(0, 2), fg%
 
 DRAW "bm+0,1"
 END SUB
 
 SUB e
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
+PSET STEP(-2, 1), fg%
 
-PSET STEP(0, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(0, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
+PSET STEP(-2, 1), fg%
 
-PSET STEP(0, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(0, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 END SUB
 
 SUB f
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
+PSET STEP(-2, 1), fg%
 
-PSET STEP(0, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(0, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
+PSET STEP(-2, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 DRAW "bm+2, 0"
 END SUB
 
 SUB enemy
 'Jump line
-ez% = ez% + 1
-IF ez% = 10 THEN ek% = CINT(RND * 2 - 1): ez% = 0
-IF ez% = 20 THEN ek% = 0
-ey% = ey% + ek%
+driftTimer% = driftTimer% + 1
+IF driftTimer% = 10 THEN drift% = CINT(RND * 2 - 1): driftTimer% = 0
+IF driftTimer% = 20 THEN drift% = 0
+ey% = ey% + drift%
 PSET (ex% + 8, ey%), 178
 PSET (ex% + 9, ey%), 130
 PSET (ex% + 10, ey%), 24
@@ -503,311 +541,304 @@ PSET (ex% + 13, ey% + 7), 21
 END SUB
 
 SUB g
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
+PSET STEP(-2, 1), fg%
 
-PSET STEP(0, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(0, 1), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 END SUB
 
 SUB h
-PSET STEP(2, -4), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 END SUB
 
 SUB i
-PSET STEP(2, -4), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(-1, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-1, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 END SUB
 
 SUB k
-PSET STEP(2, -4), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 END SUB
 
-SUB klma1
-PSET STEP(3, -4), cf%
+SUB parenOpen
+PSET STEP(3, -4), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(1, 1), cf%
+PSET STEP(1, 1), fg%
 END SUB
 
-SUB klma2
-PSET STEP(4, -4), cf%
+SUB angleOpen
+PSET STEP(4, -4), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 
-PSET STEP(1, 1), cf%
+PSET STEP(1, 1), fg%
 
-PSET STEP(1, 1), cf%
+PSET STEP(1, 1), fg%
 END SUB
 
-SUB klmz1
-PSET STEP(2, -4), cf%
+SUB parenClose
+PSET STEP(2, -4), fg%
 
-PSET STEP(1, 1), cf%
+PSET STEP(1, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 DRAW "bm+1,0"
 END SUB
 
-SUB klmz2
-PSET STEP(2, -4), cf%
+SUB angleClose
+PSET STEP(2, -4), fg%
 
-PSET STEP(1, 1), cf%
+PSET STEP(1, 1), fg%
 
-PSET STEP(1, 1), cf%
+PSET STEP(1, 1), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 DRAW "bm+2,0"
 END SUB
 
-SUB kra
-CIRCLE STEP(6, -3), 5, 104, pi! / 2, 3 * pi! / 2
-LINE STEP(0, 4)-STEP(0, -8), 104
-PAINT STEP(-4, 3), 32, 104
-DRAW "bm+4, 3"
+SUB capLeft
+'Left HUD end cap: a filled half-disc, drawn line by line (no PAINT, so it
+'can never leak, whatever CIRCLE does on the current BASIC)
+cx% = POINT(0) + 6: cy% = POINT(1) - 3
+FOR dy% = -4 TO 4
+ hw% = CINT(SQR(25 - (dy% * 6 / 5) ^ 2))
+ LINE (cx% - hw%, cy% + dy%)-(cx%, cy% + dy%), 32
+ PSET (cx% - hw%, cy% + dy%), 104
+NEXT
+LINE (cx%, cy% - 4)-(cx%, cy% + 4), 104
+DRAW "bm" + STR$(cx%) + "," + STR$(cy% + 2)
 END SUB
 
-SUB krz
-CIRCLE STEP(3, -2), 5, 104, 3 * pi! / 2, pi! / 2
-LINE STEP(0, 4)-STEP(0, -8), 104
-PAINT STEP(4, 3), 32, 104
-DRAW "bm+1, 3"
+SUB capRight
+'Right HUD end cap, mirror image of capLeft
+cx% = POINT(0) + 3: cy% = POINT(1) - 2
+FOR dy% = -4 TO 4
+ hw% = CINT(SQR(25 - (dy% * 6 / 5) ^ 2))
+ LINE (cx%, cy% + dy%)-(cx% + hw%, cy% + dy%), 32
+ PSET (cx% + hw%, cy% + dy%), 104
+NEXT
+LINE (cx%, cy% - 4)-(cx%, cy% + 4), 104
+DRAW "bm" + STR$(cx% + 5) + "," + STR$(cy% + 2)
 END SUB
 
 SUB l
-PSET STEP(2, -4), cf%
+PSET STEP(2, -4), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(0, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(0, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 END SUB
 
-SUB empty (lr%)
-DRAW "bm +" + STR$(lr%) + ",0"
+SUB empty (px%)
+DRAW "bm +" + STR$(px%) + ",0"
 END SUB
 
-SUB empty2
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+SUB blankDigit
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 END SUB
 
 SUB m
-PSET STEP(3, -4), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(2, 0), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(2, 0), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-4, 1), cf%
-PSET STEP(4, 0), cf%
+PSET STEP(-4, 1), fg%
+PSET STEP(4, 0), fg%
 
-PSET STEP(-4, 1), cf%
-PSET STEP(4, 0), cf%
+PSET STEP(-4, 1), fg%
+PSET STEP(4, 0), fg%
 END SUB
 
 SUB minus
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 END SUB
 
 SUB n
-PSET STEP(2, -4), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(2, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(2, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
-         
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
+
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 END SUB
 
 SUB o
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
-DRAW "bm+1, 0"
-END SUB
-
-SUB oe
-PSET STEP(2, -4), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
-
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(1, 0), fg%
 DRAW "bm+1, 0"
 END SUB
 
 SUB p
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
+PSET STEP(-2, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 DRAW "bm+3, 0"
 END SUB
 
@@ -838,60 +869,60 @@ PSET (xf% + 8, yf% + 1), 41 + INT(RND * 3)
 PSET (xf% + 9, yf% + 1), 113 + INT(RND * 3)
 END SUB
 
-SUB punkt
-PSET STEP(2, 0), cf%
+SUB period
+PSET STEP(2, 0), fg%
 END SUB
 
 SUB q
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-1, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-1, 1), fg%
+PSET STEP(2, 0), fg%
 END SUB
 
 SUB r
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(3, 0), fg%
 END SUB
 
 SUB s
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-3, 1), cf%
+PSET STEP(-3, 1), fg%
 
-PSET STEP(1, 1), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(1, 1), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(1, 1), cf%
+PSET STEP(1, 1), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 DRAW "bm+1, 0"
 END SUB
 
@@ -1012,8 +1043,8 @@ PSET (x% + 15, y% + 8), 22
 PSET (x% + 16, y% + 8), 117
 PSET (x% + 17, y% + 8), 189
 
-kstn% = kstn% + 1
-SELECT CASE kstn%
+engineFrame% = engineFrame% + 1
+SELECT CASE engineFrame%
 CASE 1
 PSET (x% + 4, y% + 7), 6
 PSET (x% + 5, y% + 7), 5
@@ -1044,7 +1075,7 @@ PSET (x% + 5, y% + 7), 6
 PSET (x% + 7, y% + 7), 5
 PSET (x% + 9, y% + 7), 4
 PSET (x% + 11, y% + 7), 3
-kstn% = 0
+engineFrame% = 0
 END SELECT
 END SUB
 
@@ -1055,402 +1086,184 @@ IF y% > 180 THEN y% = 180
 IF y% < 0 THEN y% = 0
 END SUB
 
-SUB srnd
-IF snp% = 0 THEN snd% = 0 ELSE PLAY "l64"
-SELECT CASE snd%
+SUB playSfx
+IF sfxOn% = 0 THEN sfx% = 0 ELSE PLAY "l64"
+SELECT CASE sfx%
 
 CASE 0
  PLAY "p64"
 
 CASE 1      'Explosion
  PLAY "n15"
- snd% = 2
+ sfx% = 2
 CASE 2
  PLAY "n25"
- snd% = 3
+ sfx% = 3
 CASE 3
  PLAY "n10"
- snd% = 4
+ sfx% = 4
 CASE 4
  PLAY "n20"
- snd% = 5
+ sfx% = 5
 CASE 5
  PLAY "n16"
- snd% = 6
+ sfx% = 6
 CASE 6
  PLAY "n12"
- snd% = 7
+ sfx% = 7
 CASE 7
  PLAY "n29"
- snd% = 8
+ sfx% = 8
 CASE 8
  PLAY "n17"
- snd% = 9
+ sfx% = 9
 CASE 9
  PLAY "n20"
- snd% = 0
+ sfx% = 0
 
 CASE 10     'Torpedos
  PLAY "n20"
- snd% = 11
+ sfx% = 11
 CASE 11
  PLAY "n22"
- snd% = 12
+ sfx% = 12
 CASE 12
  PLAY "n24"
- snd% = 13
+ sfx% = 13
 CASE 13
  PLAY "n26"
- snd% = 14
+ sfx% = 14
 CASE 14
  PLAY "n28"
- snd% = 15
+ sfx% = 15
 CASE 15
  PLAY "n30"
- snd% = 0
+ sfx% = 0
 
 CASE 17     'Phaser
  PLAY "n32"
- snd% = 18
+ sfx% = 18
 CASE 18
  PLAY "n31"
- snd% = 19
+ sfx% = 19
 CASE 19
  PLAY "n32"
- snd% = 0
+ sfx% = 0
 
 CASE 21     'Plasma
  PLAY "n28"
- snd% = 22
+ sfx% = 22
 CASE 22
  PLAY "n27"
- snd% = 23
+ sfx% = 23
 CASE 23
  PLAY "n26"
- snd% = 24
+ sfx% = 24
 CASE 24
  PLAY "n24"
- snd% = 25
+ sfx% = 25
 CASE 25
  PLAY "n22"
- snd% = 26
+ sfx% = 26
 CASE 26
  PLAY "n20"
- snd% = 0
+ sfx% = 0
 
 END SELECT
 END SUB
 
-SUB stars
-PSET (226, 9), 23
-PSET (245, 10), 25
-PSET (4, 152), 29
-PSET (207, 52), 21
-PSET (149, 59), 26
-PSET (92, 60), 28
-PSET (303, 72), 24
-PSET (225, 106), 25
-PSET (276, 158), 22
-PSET (307, 174), 17
-PSET (265, 164), 25
-PSET (315, 182), 20
-PSET (222, 36), 20
-PSET (170, 21), 31
-PSET (216, 3), 25
-PSET (32, 20), 28
-PSET (91, 9), 21
-PSET (122, 60), 31
-PSET (313, 80), 21
-PSET (51, 32), 26
-PSET (131, 82), 27
-PSET (104, 126), 20
-PSET (59, 116), 18
-PSET (146, 181), 20
-PSET (251, 75), 21
-PSET (294, 126), 26
-PSET (137, 19), 25
-PSET (222, 182), 29
-PSET (7, 108), 30
-PSET (137, 135), 24
-PSET (164, 92), 22
-PSET (129, 53), 17
-PSET (78, 145), 17
-PSET (124, 72), 24
-PSET (49, 94), 20
-PSET (201, 108), 19
-PSET (300, 130), 24
-PSET (124, 21), 28
-PSET (147, 150), 25
-PSET (266, 3), 20
-PSET (23, 21), 21
-PSET (41, 0), 25
-PSET (210, 108), 29
-PSET (26, 38), 27
-PSET (145, 71), 19
-PSET (225, 185), 24
-PSET (28, 151), 23
-PSET (147, 98), 20
-PSET (105, 19), 25
-PSET (54, 185), 18
-PSET (142, 54), 30
-PSET (240, 54), 27
-PSET (82, 17), 17
-PSET (103, 158), 21
-PSET (75, 96), 20
-PSET (108, 8), 24
-PSET (65, 172), 25
-PSET (241, 185), 21
-PSET (173, 16), 26
-PSET (131, 122), 18
-PSET (295, 124), 22
-PSET (47, 95), 20
-PSET (317, 26), 17
-PSET (110, 109), 30
-PSET (172, 81), 29
-PSET (264, 134), 27
-PSET (318, 67), 24
-PSET (132, 139), 19
-PSET (135, 108), 29
-PSET (173, 85), 24
-PSET (72, 123), 24
-PSET (217, 177), 22
-PSET (96, 58), 19
-PSET (169, 44), 25
-PSET (116, 175), 24
-PSET (61, 136), 28
-PSET (196, 156), 19
-PSET (258, 40), 31
-PSET (21, 12), 28
-PSET (121, 92), 18
-PSET (36, 34), 17
-PSET (228, 106), 25
-PSET (69, 93), 28
-PSET (240, 79), 30
-PSET (238, 17), 26
-PSET (228, 3), 23
-PSET (128, 55), 31
-PSET (256, 139), 23
-PSET (235, 55), 22
-PSET (138, 188), 18
-PSET (206, 69), 18
-PSET (59, 15), 23
-PSET (306, 108), 24
-PSET (311, 43), 22
-PSET (126, 56), 24
-PSET (44, 103), 31
-PSET (178, 181), 26
-PSET (141, 138), 17
-PSET (241, 140), 24
-PSET (49, 44), 21
-PSET (251, 10), 24
-PSET (242, 160), 21
-PSET (311, 160), 27
-PSET (289, 175), 23
-PSET (39, 120), 28
-PSET (222, 80), 17
-PSET (53, 32), 24
-PSET (129, 21), 21
-PSET (205, 169), 24
-PSET (60, 179), 22
-PSET (103, 154), 20
-PSET (143, 47), 30
-PSET (195, 74), 22
-PSET (275, 117), 30
-PSET (165, 66), 30
-PSET (82, 51), 19
-PSET (111, 0), 28
-PSET (269, 55), 27
-PSET (129, 162), 28
-PSET (140, 15), 23
-PSET (108, 142), 21
-PSET (255, 30), 25
-PSET (305, 48), 31
-PSET (36, 96), 26
-PSET (191, 180), 25
-PSET (78, 172), 18
-PSET (140, 151), 20
-PSET (121, 79), 24
-PSET (86, 116), 20
-PSET (25, 179), 18
-PSET (208, 180), 20
-PSET (303, 169), 23
-PSET (157, 153), 29
-PSET (122, 39), 21
-PSET (132, 30), 26
-PSET (31, 41), 27
-PSET (161, 36), 31
-PSET (150, 0), 23
-PSET (92, 150), 30
-PSET (263, 35), 18
-PSET (3, 30), 22
-PSET (60, 125), 30
-PSET (186, 145), 19
-PSET (82, 5), 29
-PSET (250, 158), 21
-PSET (144, 111), 29
-PSET (180, 40), 20
-PSET (116, 114), 22
-PSET (169, 85), 25
-PSET (16, 109), 20
-PSET (308, 186), 31
-PSET (268, 81), 29
-PSET (316, 51), 19
-PSET (222, 3), 22
-PSET (221, 22), 18
-PSET (92, 79), 25
-PSET (99, 59), 29
-PSET (99, 75), 23
-PSET (269, 81), 27
-PSET (210, 81), 31
-PSET (206, 103), 20
-PSET (186, 149), 23
-PSET (289, 56), 27
-PSET (284, 56), 22
-PSET (4, 58), 31
-PSET (243, 116), 26
-PSET (85, 101), 28
-PSET (274, 18), 25
-PSET (132, 14), 23
-PSET (223, 99), 23
-PSET (302, 16), 25
-PSET (170, 123), 18
-PSET (59, 56), 17
-PSET (48, 84), 25
-PSET (178, 156), 17
-PSET (129, 11), 21
-PSET (192, 103), 25
-PSET (105, 181), 28
-PSET (184, 86), 27
-PSET (52, 11), 20
-PSET (242, 100), 22
-PSET (218, 158), 17
-PSET (254, 96), 20
-PSET (192, 181), 31
-PSET (209, 2), 26
-PSET (308, 1), 31
-PSET (23, 58), 25
-PSET (258, 8), 17
-PSET (180, 62), 23
-PSET (163, 146), 23
-PSET (103, 14), 23
-PSET (183, 152), 25
-PSET (208, 161), 23
-PSET (255, 144), 27
-PSET (233, 38), 28
-PSET (22, 49), 31
-PSET (262, 43), 19
-PSET (75, 185), 20
-PSET (81, 142), 26
-PSET (247, 151), 21
-PSET (263, 143), 30
-END SUB
-
-SUB sz
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
-
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-3, 1), cf%
-PSET STEP(2, 0), cf%
-
-PSET STEP(-2, 1), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-3, 1), cf%
-PSET STEP(2, 0), cf%
-DRAW "bm+1, 0"
-END SUB
-
 SUB t
-PSET STEP(2, -4), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-2, 1), cf%
+PSET STEP(-2, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 
-PSET STEP(0, 1), cf%
+PSET STEP(0, 1), fg%
 DRAW "bm+2, 0"
 END SUB
 
 SUB u
-PSET STEP(2, -4), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
-DRAW "bm+1, 0"
-END SUB
-
-SUB ue
-PSET STEP(2, -4), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-3, 2), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
-
-PSET STEP(-2, 1), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-2, 1), fg%
+PSET STEP(1, 0), fg%
 DRAW "bm+1, 0"
 END SUB
 
 SUB v
-PSET STEP(2, -4), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(3, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 DRAW "bm+2, 0"
 END SUB
 
 SUB w
-PSET STEP(2, -4), cf%
-PSET STEP(4, 0), cf%
+PSET STEP(2, -4), fg%
+PSET STEP(4, 0), fg%
 
-PSET STEP(-4, 1), cf%
-PSET STEP(2, 0), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-4, 1), fg%
+PSET STEP(2, 0), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-4, 1), cf%
-PSET STEP(2, 0), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-4, 1), fg%
+PSET STEP(2, 0), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-4, 1), cf%
-PSET STEP(2, 0), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-4, 1), fg%
+PSET STEP(2, 0), fg%
+PSET STEP(2, 0), fg%
 
-PSET STEP(-3, 1), cf%
-PSET STEP(2, 0), cf%
+PSET STEP(-3, 1), fg%
+PSET STEP(2, 0), fg%
 DRAW "bm+1, 0"
 END SUB
 
-SUB xxf1
+SUB letterY
+PSET STEP(2, -4), fg%
+PSET STEP(3, 0), fg%
+
+PSET STEP(-3, 1), fg%
+PSET STEP(3, 0), fg%
+
+PSET STEP(-2, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+
+PSET STEP(0, 1), fg%
+
+PSET STEP(-3, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+DRAW "bm+1, 0"
+END SUB
+
+SUB explode1
 PSET (ex% + 8, ey% + 0), 178
 PSET (ex% + 9, ey% + 0), 130
 PSET (ex% + 10, ey% + 0), 23
@@ -1560,7 +1373,7 @@ PSET (ex% + 13, ey% + 7), 20
 PSET (ex% + 14, ey% + 7), 19
 END SUB
 
-SUB xxf10
+SUB explode10
 PSET (ex% + 15, ey% + -1), 40
 PSET (ex% + 16, ey% + -1), 41
 PSET (ex% + 13, ey% + 0), 41
@@ -1597,7 +1410,7 @@ PSET (ex% + 14, ey% + 9), 40
 PSET (ex% + 12, ey% + 10), 40
 END SUB
 
-SUB xxf11
+SUB explode11
 PSET (ex% + 13, ey% + 0), 41
 PSET (ex% + 16, ey% + 0), 40
 PSET (ex% + 14, ey% + 1), 40
@@ -1613,14 +1426,14 @@ PSET (ex% + 13, ey% + 9), 43
 PSET (ex% + 12, ey% + 10), 40
 END SUB
 
-SUB xxf12
+SUB explode12
 PSET (ex% + 14, ey% + 8), 40
 PSET (ex% + 11, ey% + 9), 41
 PSET (ex% + 13, ey% + 9), 42
 PSET (ex% + 14, ey% + 10), 40
 END SUB
 
-SUB xxf2
+SUB explode2
 PSET (ex% + 16, ey% + -1), 41
 PSET (ex% + 8, ey% + 0), 178
 PSET (ex% + 9, ey% + 0), 130
@@ -1736,7 +1549,7 @@ PSET (ex% + 10, ey% + 8), 24
 PSET (ex% + 11, ey% + 8), 22
 END SUB
 
-SUB xxf3
+SUB explode3
 PSET (ex% + 18, ey% + -3), 41
 PSET (ex% + 11, ey% + -2), 41
 PSET (ex% + 13, ey% + -2), 41
@@ -1880,7 +1693,7 @@ PSET (ex% + 12, ey% + 9), 22
 PSET (ex% + 13, ey% + 9), 21
 END SUB
 
-SUB xxf4
+SUB explode4
 PSET (ex% + 18, ey% + -3), 42
 PSET (ex% + 20, ey% + -3), 40
 PSET (ex% + 11, ey% + -2), 41
@@ -2043,7 +1856,7 @@ PSET (ex% + 13, ey% + 9), 43
 PSET (ex% + 14, ey% + 9), 42
 END SUB
 
-SUB xxf5
+SUB explode5
 PSET (ex% + 13, ey% + -3), 42
 PSET (ex% + 14, ey% + -3), 41
 PSET (ex% + 15, ey% + -3), 41
@@ -2236,7 +2049,7 @@ PSET (ex% + 15, ey% + 9), 41
 PSET (ex% + 13, ey% + 10), 40
 END SUB
 
-SUB xxf6
+SUB explode6
 PSET (ex% + 13, ey% + -3), 42
 PSET (ex% + 14, ey% + -3), 41
 PSET (ex% + 15, ey% + -3), 41
@@ -2419,7 +2232,7 @@ PSET (ex% + 12, ey% + 10), 42
 PSET (ex% + 13, ey% + 10), 40
 END SUB
 
-SUB xxf7
+SUB explode7
 PSET (ex% + 14, ey% + -3), 39
 PSET (ex% + 15, ey% + -3), 41
 PSET (ex% + 18, ey% + -3), 41
@@ -2570,7 +2383,7 @@ PSET (ex% + 12, ey% + 10), 42
 PSET (ex% + 13, ey% + 10), 40
 END SUB
 
-SUB xxf8
+SUB explode8
 PSET (ex% + 15, ey% + -3), 41
 PSET (ex% + 18, ey% + -3), 41
 PSET (ex% + 13, ey% + -2), 41
@@ -2678,7 +2491,7 @@ PSET (ex% + 12, ey% + 10), 42
 PSET (ex% + 13, ey% + 10), 40
 END SUB
 
-SUB xxf9
+SUB explode9
 PSET (ex% + 16, ey% + -3), 40
 PSET (ex% + 13, ey% + -2), 41
 PSET (ex% + 18, ey% + -2), 42
@@ -2753,424 +2566,508 @@ PSET (ex% + 12, ey% + 10), 40
 END SUB
 
 SUB z
-PSET STEP(3, -4), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(3, -4), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 
-PSET STEP(-1, 1), cf%
+PSET STEP(-1, 1), fg%
 
-PSET STEP(-1, 1), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-1, 1), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 END SUB
 
-SUB z0
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+SUB digit0
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 END SUB
 
-SUB z1
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+SUB digit1
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 END SUB
 
-SUB z2
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+SUB digit2
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 END SUB
 
-SUB z3
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+SUB digit3
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 END SUB
 
-SUB z4
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+SUB digit4
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 END SUB
 
-SUB z5
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+SUB digit5
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 END SUB
 
-SUB z6
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+SUB digit6
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 END SUB
 
-SUB z7
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+SUB digit7
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
 END SUB
 
-SUB z8
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+SUB digit8
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 END SUB
 
-SUB z9
-PSET STEP(1, -4), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+SUB digit9
+PSET STEP(1, -4), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cb%
-PSET STEP(1, 0), cf%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), bg%
+PSET STEP(1, 0), fg%
 
-PSET STEP(-4, 1), cb%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cf%
-PSET STEP(1, 0), cb%
+PSET STEP(-4, 1), bg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), fg%
+PSET STEP(1, 0), bg%
+END SUB
+
+'Draw one digit (0-9), a minus sign (-2) or a blank (-1)
+SUB drawDigit (value%)
+SELECT CASE value%
+CASE -2: minus
+CASE -1: blankDigit
+CASE 0: digit0
+CASE 1: digit1
+CASE 2: digit2
+CASE 3: digit3
+CASE 4: digit4
+CASE 5: digit5
+CASE 6: digit6
+CASE 7: digit7
+CASE 8: digit8
+CASE 9: digit9
+END SELECT
 END SUB
 
 'Print number on the screen
-SUB prnumber (num%, stl%)
-
-tsd% = INT(ABS(num%) / 1000)
-hnd% = INT((ABS(num%) - tsd% * 1000) / 100)
-znr% = INT((ABS(num%) - tsd% * 1000 - hnd% * 100) / 10)
-enr% = ABS(num%) - tsd% * 1000 - hnd% * 100 - znr% * 10
-
-IF tsd% = 0 AND hnd% = 0 AND znr% = 0 THEN znr% = -1
-IF tsd% = 0 AND hnd% = 0 THEN hnd% = -1
-IF tsd% = 0 THEN tsd% = -1
-
-IF tsd% <= 0 AND hnd% <= 0 AND znr% <= 0 AND num% < 0 THEN znr% = -2
-IF tsd% <= 0 AND hnd% <= 0 AND znr% >= 0 AND num% < 0 THEN hnd% = -2
-IF tsd% <= 0 AND hnd% >= 0 AND znr% >= 0 AND num% < 0 THEN tsd% = -2
-IF tsd% >= 0 AND hnd% >= 0 AND znr% >= 0 AND num% < 0 THEN minus ELSE empty2
-
-IF stl% = 4 THEN
-SELECT CASE tsd%
-CASE -2: minus
-CASE -1: empty2
-CASE 0: z0
-CASE 1: z1
-CASE 2: z2
-CASE 3: z3
-CASE 4: z4
-CASE 5: z5
-CASE 6: z6
-CASE 7: z7
-CASE 8: z8
-CASE 9: z9
-END SELECT
-END IF
-
-IF stl% >= 3 THEN
-SELECT CASE hnd%
-CASE -2: minus
-CASE -1: empty2
-CASE 0: z0
-CASE 1: z1
-CASE 2: z2
-CASE 3: z3
-CASE 4: z4
-CASE 5: z5
-CASE 6: z6
-CASE 7: z7
-CASE 8: z8
-CASE 9: z9
-END SELECT
-END IF
-
-IF stl% >= 2 THEN
-SELECT CASE znr%
-CASE -2: minus
-CASE -1: empty2
-CASE 0: z0
-CASE 1: z1
-CASE 2: z2
-CASE 3: z3
-CASE 4: z4
-CASE 5: z5
-CASE 6: z6
-CASE 7: z7
-CASE 8: z8
-CASE 9: z9
-END SELECT
-END IF
-
-SELECT CASE enr%
-CASE 0: z0
-CASE 1: z1
-CASE 2: z2
-CASE 3: z3
-CASE 4: z4
-CASE 5: z5
-CASE 6: z6
-CASE 7: z7
-CASE 8: z8
-CASE 9: z9
-END SELECT
-
+SUB prnumber (num&, digits%)
+'Right-aligned in digits% + 1 cells: blank leading cells, a minus sign
+'in front of negative numbers, only the lowest digits if it doesn't fit
+DIM cell%(9)
+FOR ix% = 0 TO digits%: cell%(ix%) = -1: NEXT
+rest& = ABS(num&)
+ix% = digits%
+DO
+ cell%(ix%) = rest& MOD 10
+ rest& = rest& \ 10
+ ix% = ix% - 1
+LOOP WHILE rest& > 0 AND ix% >= 1
+IF num& < 0 THEN cell%(ix%) = -2
+FOR ix% = 0 TO digits%: drawDigit cell%(ix%): NEXT
 END SUB
 
+'---------------------------------------------------------------- game flow
+
+SUB resetGame
+'Start a new game
+CLS
+x% = 20: y% = 100
+ex% = 300: ey% = 102
+enemyShields% = 15: explodeFrame% = 0: drift% = 0: driftTimer% = 0
+shields% = maxShields: score& = 0: hits% = 0
+level% = 1: enemySpeed% = 3
+boltOn% = 0: hitFlash% = 0: bannerTime% = 40: sfx% = 0
+FOR ix% = 0 TO 2: pb%(ix%) = 0: NEXT
+FOR ix% = 0 TO 5: fb%(ix%) = 0: NEXT
+END SUB
+
+SUB levelUp
+level% = level% + 1
+'The enemy gets faster (capped so plasma shots can't tunnel through it)
+enemySpeed% = 2 + level%
+IF enemySpeed% > 6 THEN enemySpeed% = 6
+'Field repairs
+shields% = shields% + 2
+IF shields% > maxShields THEN shields% = maxShields
+bannerTime% = 40
+END SUB
+
+SUB damagePlayer
+shields% = shields% - 1
+hitFlash% = 4
+sfx% = 1
+END SUB
+
+SUB enemyFire
+'The enemy fires disruptor bolts at the player, more often on higher levels
+IF boltOn% = 0 THEN
+ IF explodeFrame% = 0 AND ex% < 300 AND ex% > x% + 40 THEN
+  IF RND < .006 + level% * .005 THEN boltOn% = 1: boltX% = ex% - 6: boltY% = ey% + 3
+ END IF
+ EXIT SUB
+END IF
+LINE (boltX%, boltY%)-STEP(6, 0), 0
+boltX% = boltX% - 7
+IF boltX% < -7 THEN boltOn% = 0: EXIT SUB
+IF boltX% <= x% + 20 AND boltX% + 6 >= x% AND boltY% >= y% AND boltY% <= y% + 9 THEN
+ boltOn% = 0
+ damagePlayer
+ELSE
+ LINE (boltX%, boltY%)-STEP(6, 0), 40
+END IF
+END SUB
+
+SUB moveStars
+FOR star% = 0 TO 49
+ PSET (xs(star%), ys%(star%)), 0
+ xs(star%) = xs(star%) - zs%(star%) / 8 - 1
+ IF xs(star%) < 0 THEN xs(star%) = 320
+ PSET (xs(star%), ys%(star%)), zs%(star%) + 15
+NEXT
+END SUB
+
+SUB waitFrame
+'One frame of delay; PLAY is what paces the game loop too (see playSfx)
+PLAY "l64p64"
+END SUB
+
+SUB centerText (row%, colour%, text$)
+COLOR colour%
+LOCATE row%, 21 - LEN(text$) \ 2
+PRINT text$;
+END SUB
+
+SUB titleScreen
+CLS
+DO
+ moveStars
+ 'Text and sprites are redrawn every frame so the stars pass behind them
+ centerText 4, 44, "q T R E K"
+ centerText 6, 43, "a space shooter from the late nineties"
+ x% = 120: y% = 70: ship
+ ex% = 180: ey% = 71: enemy
+ COLOR 7
+ LOCATE 11, 7: PRINT "Arrows  move";
+ LOCATE 12, 7: PRINT "H       phaser   fast, weak";
+ LOCATE 13, 7: PRINT "G       plasma";
+ LOCATE 14, 7: PRINT "N       torpedo  slow, strong";
+ LOCATE 16, 7: PRINT "S sound   P pause   Esc quit";
+ centerText 19, 43, "High score:" + STR$(hiScore&)
+ centerText 22, 44, "Press SPACE to start"
+ waitFrame
+ pressed$ = INKEY$
+LOOP UNTIL pressed$ = " " OR pressed$ = CHR$(13) OR pressed$ = CHR$(27)
+quitGame% = (pressed$ = CHR$(27))
+END SUB
+
+SUB pauseGame
+centerText 11, 44, "PAUSED"
+DO: LOOP UNTIL INKEY$ <> ""
+LINE (100, 80)-(220, 96), 0, BF
+END SUB
+
+SUB gameOver
+display
+centerText 9, 40, "GAME OVER"
+centerText 12, 43, "Score:" + STR$(score&) + "   Level:" + STR$(level%)
+IF score& > hiScore& THEN
+ hiScore& = score&
+ saveHiScore
+ centerText 14, 44, "NEW HIGH SCORE!"
+END IF
+centerText 17, 7, "Press SPACE"
+'Ignore keys for a moment so a held fire key doesn't skip this screen
+FOR ix% = 1 TO 30: waitFrame: NEXT
+WHILE INKEY$ <> "": WEND
+DO
+ pressed$ = INKEY$
+LOOP UNTIL pressed$ = " " OR pressed$ = CHR$(13) OR pressed$ = CHR$(27)
+END SUB
+
+SUB loadHiScore
+hiScore& = 0
+'Opening for APPEND creates the file if it's missing
+OPEN "QTREK.HI" FOR APPEND AS #1: CLOSE #1
+OPEN "QTREK.HI" FOR INPUT AS #1
+IF NOT EOF(1) THEN INPUT #1, hiScore&
+CLOSE #1
+END SUB
+
+SUB saveHiScore
+OPEN "QTREK.HI" FOR OUTPUT AS #1
+PRINT #1, hiScore&
+CLOSE #1
+END SUB

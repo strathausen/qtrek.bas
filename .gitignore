@@ -1,2 +1,6 @@
 *.bak
 *.map
+QTREK.HI
+# QB64 build output
+qtrek
+qtrek_start.command
